@@ -1,0 +1,14 @@
+import Link from "next/link";
+import Shop from "@/components/Shop";
+import RequestForm from "@/components/RequestForm";
+import { getParts, getSettings, payText } from "@/lib/parts";
+export default async function Home() {
+  const [parts, s] = await Promise.all([getParts(), getSettings()]);
+  return (<>
+    <Shop parts={parts} s={s} />
+    <section id="fit" style={{ background: "var(--tint)" }}><div className="wrap py-11 grid md:grid-cols-2 gap-8 items-start"><div><h2>Not sure it fits?</h2><p className="mt-3 text-lg">Send us your car and the part you need. Your chassis number gives the surest answer, and it&apos;s printed on your OR/CR.</p></div><RequestForm kind="Fit request" /></div></section>
+    <section className="wrap py-11"><h2>How to order</h2><ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-5 list-decimal list-inside font-bold">
+      {[["Choose your car", "Pick your model and year to see the parts that fit."], ["Add to cart", "Check out as a guest. You don't need an account."], [`Pay by ${payText(s)}`, "Send the exact total and upload your receipt."], ["Get your parts", "We check your payment, ship, and send you the tracking number."]].map(([t, d]) => <li key={t}>{t}<p className="font-normal sub">{d}</p></li>)}
+    </ol><p className="mt-6"><Link href="/policies" className="link">Delivery fees and returns</Link></p></section>
+  </>);
+}

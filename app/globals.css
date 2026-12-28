@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* AV Auto Parts: red, white and yellow. Light is the default; html.dark switches the colours. */
+:root { --bg:#fff; --ink:#241719; --sub:#6a5557; --tint:#f6eeed; --line:#dccccb; --fbd:#a48f8f; --link:#b8141f; --ok:#17693a; --warn:#8a5300; --bad:#b42318;
+  --red:#b8141f; --deep:#8c0d17; --yel:#ffc928; color-scheme:light; }
+html.dark { --bg:#1d1516; --ink:#f8efee; --sub:#c8b3b3; --tint:#2b2021; --line:#4a393a; --fbd:#7d6869; --link:#ff9a9a; --ok:#7fd6a0; --warn:#f0b46a; --bad:#ff9b9b; color-scheme:dark; }
+html { scroll-padding-top:90px; }
+body { background:var(--bg); color:var(--ink); font-family:Barlow,Arial,sans-serif; font-size:16px; line-height:1.55; overflow-x:clip; }
+h1,h2,h3,.hd { font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; font-weight:700; line-height:1.08; }
+h1 { font-size:clamp(36px,6vw,56px); } h2 { font-size:clamp(28px,4.5vw,38px); } h3 { font-size:22px; }
+.wrap { max-width:1200px; margin:0 auto; padding-inline:20px; }
+.sub { color:var(--sub); } .link { color:var(--link); text-decoration:underline; text-underline-offset:3px; font-weight:600; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 22px; font-weight:700; text-align:center; background:var(--red); color:#fff; border:0; cursor:pointer;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%); }
+.btn:hover { background:var(--deep); } .btn:disabled { opacity:.55; cursor:not-allowed; }
+.btn.y { background:var(--yel); color:#241719; } .btn.y:hover { background:#ffd95f; }
+.btn-o { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 20px; font-weight:600; border:2px solid currentColor; border-radius:3px; background:transparent; cursor:pointer; }
+.fld { width:100%; min-height:48px; border:1.5px solid var(--fbd); border-radius:3px; background:var(--bg); color:var(--ink); padding:0 12px; font-size:16px; }
+textarea.fld { padding:10px 12px; } .fld[aria-invalid=true] { border-color:var(--bad); }
+.lbl { display:block; font-weight:600; font-size:15px; margin-bottom:5px; } .err { color:var(--bad); font-size:15px; font-weight:500; }
+.box { background:var(--tint); padding:20px; } .pic { background:#f1e7e6; }
+a:focus-visible,button:focus-visible,.fld:focus-visible,summary:focus-visible,[role=button]:focus-visible { outline:3px solid #2e7bd6; outline-offset:-3px; }
