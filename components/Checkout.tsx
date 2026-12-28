@@ -94,14 +94,15 @@ export default function Checkout({ s, provinces, parts }: { s: Settings; provinc
                 {inp("postal_code", "Postal code", { inputMode: "numeric", maxLength: 4, autoComplete: "postal-code" })}{inp("notes", "Note for us (optional)", { maxLength: 500 }, true)}</fieldset>
               <fieldset className="grid gap-3.5"><legend className="hd text-[28px] mb-3">Payment</legend>
                 {s.gcash_number && s.bank_account_no && <div className="flex gap-6">{["GCash", "Bank transfer"].map((m) => <label key={m} className="flex gap-2 items-center min-h-[44px]"><input type="radio" name="pay" className="w-5 h-5 accent-[#b8141f]" checked={pay === m} onChange={() => setPay(m)} />{m}</label>)}</div>}
-                <div className="box">{!region ? "Pick your province first, so we can show the exact amount to send." : <><b>Send exactly {peso(total)} by {pay}</b><br />{SAMPLE ? "Your GCash number will show here." : pay === "GCash" ? `${s.gcash_number}${s.gcash_name ? `, ${s.gcash_name}` : ""}` : `${s.bank_name ?? ""} ${s.bank_account_no}${s.bank_account_name ? `, ${s.bank_account_name}` : ""}`}</>}</div>
+                <div className="box">{!region && !s.ship_collect ? "Pick your province first, so we can show the exact amount to send." : <><b>Send exactly {peso(total)} by {pay}</b>{s.ship_collect && " for the parts. Have cash ready for the courier's delivery fee."}<br />{SAMPLE ? "Your GCash number will show here." : pay === "GCash" ? `${s.gcash_number}${s.gcash_name ? `, ${s.gcash_name}` : ""}` : `${s.bank_name ?? ""} ${s.bank_account_no}${s.bank_account_name ? `, ${s.bank_account_name}` : ""}`}</>}</div>
                 {inp("reference_no", "Reference number", { maxLength: 40 })}<ReceiptInput file={file} onFile={(x) => { setFile(x); setErrs({ ...errs, receipt: x ? receiptProblem(x) : "" }); }} error={errs.receipt} /></fieldset></>}
           </div>
           <aside className="box grid gap-3 lg:sticky lg:top-24" aria-label="Order total">
             <div className="flex justify-between"><span>Parts</span><span>{peso(sub)}</span></div>
-            <div className="flex justify-between gap-4"><span>Delivery</span><span className="text-right">{!region ? "Pick your province" : ship ? peso(ship) : "Free"}</span></div>
+            <div className="flex justify-between gap-4"><span>Delivery</span><span className="text-right">{s.ship_collect ? "Pay the courier" : !region ? "Pick your province" : ship ? peso(ship) : "Free"}</span></div>
             {region && <p className="text-[15px] sub">Arrives {regionDays(s, region)} after we confirm your payment.</p>}
-            <div className="flex justify-between text-xl font-bold pt-3" style={{ borderTop: "1px solid var(--line)" }}><span>Total</span><span>{peso(total)}</span></div>
+            {s.ship_collect && <p className="text-[15px]">This total doesn&apos;t include delivery. You pay the delivery fee to the courier when your parts arrive.</p>}
+            <div className="flex justify-between text-xl font-bold pt-3" style={{ borderTop: "1px solid var(--line)" }}><span>{s.ship_collect ? "Pay now" : "Total"}</span><span>{peso(total)}</span></div>
             {open && !heavy && <button className="btn" disabled={busy}>{busy ? "Placing your order…" : "Place order"}</button>}
             {fail && <p className="err" role="alert">{fail}</p>}
             <p className="text-[15px] sub">We check your payment before we ship. We will never ask for your GCash MPIN or OTP.</p>

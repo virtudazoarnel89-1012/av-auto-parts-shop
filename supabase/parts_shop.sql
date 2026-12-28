@@ -51,6 +51,7 @@ create table if not exists public.parts_settings (
   gcash_number text, gcash_name text, bank_name text, bank_account_name text, bank_account_no text,
   contact_email text, contact_mobile text, location text default 'Taguig City', facebook_url text,
   accepting_orders boolean not null default false,
+  ship_collect boolean not null default true,                                   -- true = customer pays the courier on delivery
   ship_fee_metro numeric(10,2) not null default 0 check (ship_fee_metro >= 0),
   ship_fee_luzon numeric(10,2) not null default 120 check (ship_fee_luzon >= 0),
   ship_fee_visayas numeric(10,2) not null default 150 check (ship_fee_visayas >= 0),
@@ -81,6 +82,7 @@ create table if not exists public.parts_orders (
   province text not null, postal_code text not null, ship_region text not null, vehicle text not null, notes text,
   payment_method text not null check (payment_method in ('GCash','Bank transfer')),
   reference_no text not null, receipt_path text not null unique,
+  ship_collect boolean not null default false,
   subtotal numeric(12,2) not null, shipping_fee numeric(12,2) not null, total numeric(12,2) not null,
   status text not null default 'Awaiting payment check'
     check (status in ('Awaiting payment check','Paid','Shipped','Completed','Cancelled','Payment rejected')),
@@ -295,8 +297,8 @@ begin
   ono := nextval('public.parts_order_no_seq');
   perform set_config('parts.reason', 'Order #' || ono, true);
   insert into public.parts_orders (id, order_no, full_name, mobile, email, address, city, province, postal_code, ship_region, vehicle, notes,
-                                   payment_method, reference_no, receipt_path, subtotal, shipping_fee, total, status_token)
-  values (oid, ono, v_name, v_mobile, v_email, v_addr, v_city, v_prov, v_postal, v_region, v_car, v_notes, v_pay, v_ref, v_rcpt, 0, 0, 0, tok);
+                                   payment_method, reference_no, receipt_path, subtotal, shipping_fee, total, status_token, ship_collect)
+  values (oid, ono, v_name, v_mobile, v_email, v_addr, v_city, v_prov, v_postal, v_region, v_car, v_notes, v_pay, v_ref, v_rcpt, 0, 0, 0, tok, s.ship_collect);
 
   for it in select (x->>'product_id')::uuid as id, sum((x->>'qty')::int)::int as q from jsonb_array_elements(p->'items') x group by 1 order by 1 loop
     if it.q is null or it.q not between 1 and 10 then raise exception 'Quantity must be 1 to 10.'; end if;
@@ -317,8 +319,8 @@ begin
   end loop;
 
   if kg > s.ship_max_kg then raise exception 'This order is too heavy for regular delivery. Please ask us for a delivery quote before you pay.'; end if;
-  ship := case v_region when 'Metro Manila' then s.ship_fee_metro when 'Luzon' then s.ship_fee_luzon when 'Visayas' then s.ship_fee_visayas else s.ship_fee_mindanao end
-          + ceil(greatest(kg - s.ship_base_kg, 0)) * s.ship_per_kg;
+  ship := case when s.ship_collect then 0 else case v_region when 'Metro Manila' then s.ship_fee_metro when 'Luzon' then s.ship_fee_luzon when 'Visayas' then s.ship_fee_visayas else s.ship_fee_mindanao end
+          + ceil(greatest(kg - s.ship_base_kg, 0)) * s.ship_per_kg end;
   if (p->>'expected_total')::numeric is distinct from sub + ship then
     raise exception 'The total is now ₱%. Please refresh the page and check it. If you already paid, message us and we will sort it out.', to_char(sub + ship, 'FM999,999,990.00');
   end if;
@@ -335,7 +337,7 @@ begin
   select * into o from public.parts_orders where status_token = p_token;
   if o.id is null then return null; end if;
   return jsonb_build_object('order_no', o.order_no, 'created_at', o.created_at, 'status', o.status, 'first_name', split_part(o.full_name, ' ', 1),
-    'vehicle', o.vehicle, 'payment_method', o.payment_method, 'reference_no', o.reference_no, 'subtotal', o.subtotal, 'shipping_fee', o.shipping_fee, 'total', o.total,
+    'vehicle', o.vehicle, 'payment_method', o.payment_method, 'reference_no', o.reference_no, 'subtotal', o.subtotal, 'shipping_fee', o.shipping_fee, 'ship_collect', o.ship_collect, 'total', o.total,
     'reject_reason', case when o.status = 'Payment rejected' then o.reject_reason end, 'courier', o.courier, 'tracking_no', o.tracking_no,
     'paid_at', o.paid_at, 'shipped_at', o.shipped_at, 'completed_at', o.completed_at, 'tries_left', greatest(3 - o.resubmit_count, 0),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('name', product_name, 'fits', fits, 'qty', qty, 'line_total', line_total) order by product_name), '[]')

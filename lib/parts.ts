@@ -19,13 +19,14 @@ export type Part = {
 export type Settings = {
   gcash_number: string | null; gcash_name: string | null; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null;
   contact_email: string | null; contact_mobile: string | null; location: string | null; facebook_url: string | null; accepting_orders: boolean;
+  ship_collect: boolean; // true = the customer pays the courier on delivery, so checkout adds no fee
   ship_fee_metro: number; ship_fee_luzon: number; ship_fee_visayas: number; ship_fee_mindanao: number;
   ship_days_metro: string; ship_days_luzon: string; ship_days_visayas: string; ship_days_mindanao: string;
   ship_base_kg: number; ship_per_kg: number; ship_max_kg: number; preorder_hold_days: number;
 };
 const DEFAULTS: Settings = {
   gcash_number: null, gcash_name: null, bank_name: null, bank_account_name: null, bank_account_no: null,
-  contact_email: null, contact_mobile: null, location: "Taguig City", facebook_url: null, accepting_orders: false,
+  contact_email: null, contact_mobile: null, location: "Taguig City", facebook_url: null, accepting_orders: false, ship_collect: true,
   ship_fee_metro: 0, ship_fee_luzon: 120, ship_fee_visayas: 150, ship_fee_mindanao: 170,
   ship_days_metro: "3 to 4 days", ship_days_luzon: "5 to 7 days", ship_days_visayas: "7 to 10 days", ship_days_mindanao: "7 to 10 days",
   ship_base_kg: 3, ship_per_kg: 0, ship_max_kg: 20, preorder_hold_days: 7,
@@ -76,7 +77,7 @@ const RK = { "Metro Manila": "metro", Luzon: "luzon", Visayas: "visayas", Mindan
 export const regionFee = (s: Settings, r: Region) => s[`ship_fee_${RK[r]}`];
 export const regionDays = (s: Settings, r: Region) => s[`ship_days_${RK[r]}`];
 /** Same sum as parts_place_order in the database */
-export const deliveryFee = (s: Settings, r: Region, kg: number) => regionFee(s, r) + Math.ceil(Math.max(Math.round((kg - s.ship_base_kg) * 100) / 100, 0)) * s.ship_per_kg;
+export const deliveryFee = (s: Settings, r: Region, kg: number) => s.ship_collect ? 0 : regionFee(s, r) + Math.ceil(Math.max(Math.round((kg - s.ship_base_kg) * 100) / 100, 0)) * s.ship_per_kg;
 export const isHeavy = (s: Settings, kg: number | null) => (kg ?? 0) > s.ship_max_kg;
 
 // ---- Text helpers ----
@@ -93,7 +94,7 @@ export const goodEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e.t
 
 export type OrderInfo = {
   order_no: number; created_at: string; status: "Awaiting payment check" | "Paid" | "Shipped" | "Completed" | "Cancelled" | "Payment rejected";
-  first_name: string; vehicle: string; payment_method: string; reference_no: string; subtotal: number; shipping_fee: number; total: number;
+  first_name: string; vehicle: string; payment_method: string; reference_no: string; subtotal: number; shipping_fee: number; ship_collect: boolean; total: number;
   reject_reason: string | null; courier: string | null; tracking_no: string | null; paid_at: string | null; shipped_at: string | null; completed_at: string | null;
   tries_left: number; items: { name: string; fits: string | null; qty: number; line_total: number }[];
 };
