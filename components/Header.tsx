@@ -21,7 +21,7 @@ export default function Header({ notice }: { notice: string }) {
           <Link href="/" aria-label="AV Auto Parts home" className="mr-auto"><Logo /></Link>
           <nav aria-label="Main" className="hidden md:flex gap-6 mr-4">{NAV.map(([h, l]) => <Link key={h} href={h} className="font-semibold hover:underline underline-offset-4 py-2">{l}</Link>)}</nav>
           <button className={`${ib} max-[380px]:hidden`} onClick={flip} aria-label={dark ? "Use light colors" : "Use dark colors"}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button>
-          <Link href="/cart" className={ib} aria-label={`Cart, ${ready ? count : 0} items`}><ShoppingCart size={20} />
+          <Link href="/cart" className={ib} aria-label={`Your order, ${ready ? count : 0} items`}><ShoppingCart size={20} />
             {ready && count > 0 && <span className="absolute -top-1 -right-1 min-w-[21px] h-[21px] px-1 rounded-full text-[13px] font-bold flex items-center justify-center" style={{ background: "var(--yel)", color: "#241719" }}>{count}</span>}</Link>
           <button className={`${ib} md:hidden`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X size={20} /> : <Menu size={20} />}</button>
         </div>

@@ -26,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen flex flex-col"><CartProvider>
         <a href="#main" className="sr-only focus:not-sr-only focus:p-3">Skip to content</a>
-        <Header notice={SAMPLE ? "Opening soon. Text or call us to order. Online ordering is off." : `Pay by ${payText(s)}. We ship nationwide.`} />
+        <Header notice={s.requests_on ? "Order online now. Pay only after we confirm. We ship nationwide." : SAMPLE ? "Opening soon. Text or call us to order. Online ordering is off." : `Pay by ${payText(s)}. We ship nationwide.`} />
         <main id="main">{children}</main><Footer s={s} />
       </CartProvider><Analytics /></body>
     </html>);

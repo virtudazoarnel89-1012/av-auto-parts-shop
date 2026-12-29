@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useCart } from "@/components/Cart";
+import { MAX_LINES, MAX_QTY, useCart } from "@/components/Cart";
 import ContactUs from "@/components/ContactUs";
 import RequestForm from "@/components/RequestForm";
-import { SAMPLE, db, fitsCar, fitsLine, goodEmail, goodMobile, isHeavy, isToken, mayFit, peso, type Part, type Settings } from "@/lib/parts";
+import { CONTACT, SAMPLE, db, fitsCar, fitsLine, goodEmail, goodMobile, isHeavy, isToken, mayFit, peso, type Part, type Settings } from "@/lib/parts";
 
 /** The private link in our "it's back" message (?claim=…) lets a pre-order customer buy the pieces held for them. */
 export const claimToken = () => { try { const t = localStorage.getItem("avp-claim") ?? ""; return isToken(t) ? t : null; } catch { return null; } };
@@ -36,6 +36,21 @@ function Preorder({ p }: { p: Part }) {
     </form>);
 }
 
+/** Adds the part to an order that is sent without paying */
+function AddToOrder({ p }: { p: Part }) {
+  const { add, lines } = useCart(), [qty, setQty] = useState(1), has = lines.find((l) => l.id === p.sku)?.qty ?? 0, full = !has && lines.length >= MAX_LINES;
+  return (
+    <div className="box grid gap-3">
+      <p><b>No payment now.</b> {p.price ? "We check the stock and the fit, then text you the total." : "We check the stock, then text you the price."}</p>
+      <div className="flex gap-3">
+        <select aria-label="Quantity" className="fld !w-[84px]" value={qty} onChange={(e) => setQty(+e.target.value)}>{Array.from({ length: 20 }, (_, i) => <option key={i}>{i + 1}</option>)}</select>
+        <button className="btn flex-1" disabled={full || has >= MAX_QTY} onClick={() => { add({ id: p.sku, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: 0, photo: p.photos[0] ?? null, part_no: p.part_no }, qty, MAX_QTY); setQty(1); }}>{full ? "Your order is full" : "Add to order"}</button></div>
+      <span className="sr-only" role="status">{has ? `${has} in your order` : ""}</span>
+      {has > 0 && <Link href="/cart" className="btn-o">See your order ({has} of this part)</Link>}
+      <p className="text-[15px]">Questions? <a className="link" href={`sms:${CONTACT.mobile}?&body=${encodeURIComponent(`Hi AV Auto Parts, I have a question about ${p.name}${p.part_no ? ` (${p.part_no})` : ""}. `)}`}>Text</a> or <a className="link" href={`tel:${CONTACT.mobile}`}>call {CONTACT.mobile}</a></p>
+    </div>);
+}
+
 export default function Buy({ p, s }: { p: Part; s: Settings }) {
   const { add, lines, car, ready } = useCart(), [qty, setQty] = useState(1), [held, setHeld] = useState<{ qty: number; until: string } | null>(null);
   useEffect(() => {
@@ -51,13 +66,13 @@ export default function Buy({ p, s }: { p: Part; s: Settings }) {
       <p className="hd text-[42px]">{p.price ? peso(p.price) : "Price on request"}</p>
       {p.price > 0 && s.accepting_orders && <p className="font-semibold" style={{ color: stock ? "var(--ok)" : "var(--bad)" }}>{held ? `${held.qty} held for you until ${new Date(held.until).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" })}` : stock ? (stock < 5 ? `Only ${stock} left` : "In stock") : "Out of stock"}</p>}
       {knows && <p className="box font-semibold" style={{ borderLeft: `6px solid var(--${ok ? "ok" : "bad"})` }}>{ok ? (car.year || p.universal ? `Listed as a fit for your ${name}.` : `Fits some ${name} years. Check the list below.`) : mayFit(p, car) ? `This part's list names the ${car.model}. Ask us to confirm it fits yours.` : `Not listed for your ${name}. Ask us before you order.`}</p>}
-      {!p.price || !s.accepting_orders ? <ContactUs priced={p.price > 0} part={`${p.name}${p.part_no ? ` (${p.part_no})` : ""}`} />
+      {s.requests_on ? <AddToOrder p={p} /> : !p.price || !s.accepting_orders ? <ContactUs priced={p.price > 0} part={`${p.name}${p.part_no ? ` (${p.part_no})` : ""}`} />
         : !stock ? (p.preorderLeft ? <Preorder p={p} /> : <p className="box">Pre-orders are full or closed for this part. Please check again soon.</p>)
         : isHeavy(s, p.weight_kg) ? <div className="box"><h2 className="!text-[26px]">Heavy item, {p.weight_kg} kg</h2><p className="mt-1 mb-4">Regular couriers can&apos;t take this. Send your address and we&apos;ll reply with the freight cost before you pay.</p><RequestForm kind="Delivery quote" part={`${p.name} (${p.part_no ?? p.sku})`} /></div>
         : <div className="flex gap-3">
             <select aria-label="Quantity" className="fld !w-[84px]" value={Math.min(qty, Math.max(max, 1))} onChange={(e) => setQty(+e.target.value)} disabled={max < 1}>{Array.from({ length: Math.max(max, 1) }, (_, i) => <option key={i}>{i + 1}</option>)}</select>
             <button className="btn flex-1" disabled={max < 1} onClick={() => { add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, Math.min(qty, max), stock); setQty(1); }}>{max < 1 ? "All in your cart" : "Add to cart"}</button>
           </div>}
-      {inCart > 0 && <Link href="/cart" className="btn-o">View cart ({inCart})</Link>}
+      {!s.requests_on && inCart > 0 && <Link href="/cart" className="btn-o">View cart ({inCart})</Link>}
     </div>);
 }

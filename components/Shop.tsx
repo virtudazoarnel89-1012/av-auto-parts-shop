@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { useCart } from "@/components/Cart";
+import { MAX_LINES, MAX_QTY, useCart } from "@/components/Cart";
 import PartArt from "@/components/PartArt";
 import BrakeDrawing from "@/components/BrakeDrawing";
 import { FIRST, fitsCar, fitsLine, isHeavy, mayFit, unpack, partUrl, peso, type Facts, type Packed, type Part, type Settings } from "@/lib/parts";
 
 export function PartCard({ p, s }: { p: Part; s: Settings }) {
   const { add, lines } = useCart(), inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
+  const asked = lines.find((l) => l.id === p.sku)?.qty ?? 0, full = !asked && lines.length >= MAX_LINES;   // an order sent without paying is kept by our code
   const direct = p.price > 0 && p.stock > 0 && !isHeavy(s, p.weight_kg) && s.accepting_orders;
   return (
     <article className="flex flex-col">
@@ -18,7 +19,9 @@ export function PartCard({ p, s }: { p: Part; s: Settings }) {
       <p className="text-[15px] sub mt-1 flex-1 break-words"><span className="line-clamp-3">{fitsLine(p)}</span>Brand new{p.part_type === "Genuine" ? ", genuine" : p.part_type === "Replacement" ? ", replacement" : ""}{p.part_no && <><br /><span className="break-all">No. {p.part_no}</span></>}</p>
       <p className="hd text-[26px] mt-2">{p.price ? peso(p.price) : "Price on request"}</p>
       {p.price > 0 && s.accepting_orders && <p className="text-[15px] font-semibold" style={{ color: p.stock ? "var(--ok)" : "var(--bad)" }}>{p.stock ? (p.stock < 5 ? `Only ${p.stock} left` : "In stock") : "Out of stock"}</p>}
-      {direct ? <button className="btn mt-2.5 !px-2" disabled={inCart >= Math.min(p.stock, 10)} onClick={() => add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, 1, p.stock)}>
+      {s.requests_on ? <button className="btn mt-2.5 !px-2" disabled={full || asked >= MAX_QTY} aria-label={`Add ${p.name}${p.part_no ? ` ${p.part_no}` : ""} to order${asked ? `, ${asked} in your order` : ""}`} onClick={() => add({ id: p.sku, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: 0, photo: p.photos[0] ?? null, part_no: p.part_no }, 1, MAX_QTY)}>
+          {full ? "Your order is full" : asked ? <><Check size={17} /> Added ({asked})</> : "Add to order"}</button>
+        : direct ? <button className="btn mt-2.5 !px-2" disabled={inCart >= Math.min(p.stock, 10)} onClick={() => add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, 1, p.stock)}>
           {inCart ? <><Check size={17} /> In cart ({inCart})</> : "Add to cart"}</button>
         : <Link href={partUrl(p)} className={`btn mt-2.5 !px-2 ${p.stock || !p.price || !s.accepting_orders ? "" : "y"}`}>{!s.accepting_orders ? "View details" : !p.stock && p.preorderLeft ? "Pre-order free" : p.stock && isHeavy(s, p.weight_kg) ? "Ask for delivery" : "View details"}</Link>}
     </article>
@@ -62,7 +65,7 @@ export default function Shop({ first, facts, s }: { first: Packed; facts: Facts;
       </section>
       <section id="parts" ref={top} className="wrap py-11">
         <h2>{active.model ? `Parts for ${active.model}${active.year ? ` ${active.year}` : ""}` : "Parts"}</h2>
-        {!s.accepting_orders && <p className="box mt-4">We&apos;re opening soon and online ordering is off. Open a part, then text or call us.</p>}
+        {s.requests_on ? <p className="box mt-4"><b>No payment now.</b> Add the parts you need and send your order. We check the stock, then text you the total.</p> : !s.accepting_orders && <p className="box mt-4">We&apos;re opening soon and online ordering is off. Open a part, then text or call us.</p>}
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-2.5 mt-4">
           <input className="fld col-span-2 md:col-span-1" type="search" placeholder="Part name or number" aria-label="Search parts" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); }} />
           <select className="fld" aria-label="Category" value={cat} onChange={(e) => { setCat(e.target.value); setN(PAGE); }}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>

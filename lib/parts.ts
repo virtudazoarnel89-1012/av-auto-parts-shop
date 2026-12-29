@@ -7,7 +7,7 @@ const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const KEY_ = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 const CONNECTED = !!URL_ && !!KEY_;
-/** Before opening: the parts still come from AV-AR, but nothing can be ordered, sent or saved here. On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
+/** Paid checkout, pre-orders and forms are off, and the site is hidden from Google. Shops can still send an order without paying when requests_on is true (AV-AR, Order requests). On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
 export const SAMPLE = process.env.NEXT_PUBLIC_SAMPLE === "1" || !CONNECTED;
 export const db = () => createClient(URL_, KEY_, { auth: { persistSession: false } });
 
@@ -22,6 +22,7 @@ export type Part = {
 export type Settings = {
   gcash_number: string | null; gcash_name: string | null; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null;
   contact_email: string | null; contact_mobile: string | null; location: string | null; facebook_url: string | null; accepting_orders: boolean;
+  requests_on: boolean; // true = shops send an order without paying, and we text them the total
   ship_collect: boolean; // true = the customer pays the courier on delivery, so checkout adds no fee
   ship_fee_metro: number; ship_fee_luzon: number; ship_fee_visayas: number; ship_fee_mindanao: number;
   ship_days_metro: string; ship_days_luzon: string; ship_days_visayas: string; ship_days_mindanao: string;
@@ -31,7 +32,7 @@ export type Settings = {
 export const CONTACT = { mobile: "09474208456" };
 const DEFAULTS: Settings = {
   gcash_number: null, gcash_name: null, bank_name: null, bank_account_name: null, bank_account_no: null,
-  contact_email: null, contact_mobile: CONTACT.mobile, location: "Taguig City", facebook_url: null, accepting_orders: false, ship_collect: true,
+  contact_email: null, contact_mobile: CONTACT.mobile, location: "Taguig City", facebook_url: null, accepting_orders: false, requests_on: false, ship_collect: true,
   ship_fee_metro: 0, ship_fee_luzon: 120, ship_fee_visayas: 150, ship_fee_mindanao: 170,
   ship_days_metro: "3 to 4 days", ship_days_luzon: "5 to 7 days", ship_days_visayas: "7 to 10 days", ship_days_mindanao: "7 to 10 days",
   ship_base_kg: 3, ship_per_kg: 0, ship_max_kg: 20, preorder_hold_days: 7,
@@ -39,7 +40,12 @@ const DEFAULTS: Settings = {
 const NUMS = ["ship_fee_metro", "ship_fee_luzon", "ship_fee_visayas", "ship_fee_mindanao", "ship_base_kg", "ship_per_kg", "ship_max_kg", "preorder_hold_days"] as const;
 
 export async function getSettings(): Promise<Settings> {
-  if (SAMPLE) return DEFAULTS;
+  if (!CONNECTED) return DEFAULTS;
+  if (SAMPLE) {
+    const { data, error } = await db().from("parts_settings").select("requests_on").eq("id", 1).maybeSingle();
+    if (error) console.error("getSettings", error.message);
+    return { ...DEFAULTS, requests_on: !!data?.requests_on };
+  }
   const { data, error } = await db().from("parts_settings").select("*").eq("id", 1).maybeSingle();
   if (error) console.error("getSettings", error.message);
   const s = { ...DEFAULTS, ...(data ?? {}) } as Settings;
@@ -58,6 +64,13 @@ const toPart = (r: any, st?: any): Part => ({
   photos: (r.parts_photos ?? []).sort((a: any, b: any) => a.sort - b.sort).map((p: any) => `${URL_}/storage/v1/object/public/parts-photos/${p.path.split("/").map(encodeURIComponent).join("/")}`),
   stock: Number(st?.available ?? 0), preorderLeft: SAMPLE ? 0 : Number(st?.preorder_left ?? 0),
 });
+/** Today's name and price of the parts in an order, read by the browser */
+export async function getOrderParts(skus: string[]): Promise<Part[]> {
+  if (!CONNECTED) return SAMPLE_PARTS.filter((p) => skus.includes(p.sku));
+  const { data, error } = await db().from("parts_products").select(COLS).eq("status", "Active").in("sku", skus);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => toPart(r));
+}
 /** Everything in pages of 1,000, the most the database hands over at a time. An error keeps the last good page instead of showing an empty shop. */
 async function pages(get: (from: number, to: number) => PromiseLike<{ data: any; error: any }>) {
   const rows: any[] = [], together = 4;
@@ -120,7 +133,7 @@ export const REGIONS = ["Metro Manila", "Luzon", "Visayas", "Mindanao"] as const
 export type Region = (typeof REGIONS)[number];
 export type Province = { name: string; region: Region };
 export async function getProvinces(): Promise<Province[]> {
-  if (SAMPLE) return [{ name: "Metro Manila", region: "Metro Manila" }, { name: "Laguna", region: "Luzon" }, { name: "Cebu", region: "Visayas" }, { name: "Davao del Sur", region: "Mindanao" }];
+  if (!CONNECTED) return [{ name: "Metro Manila", region: "Metro Manila" }, { name: "Laguna", region: "Luzon" }, { name: "Cebu", region: "Visayas" }, { name: "Davao del Sur", region: "Mindanao" }];
   const { data } = await db().from("shop_ship_provinces").select("name, region").order("name");
   return (data ?? []).filter((p: any) => REGIONS.includes(p.region)) as Province[];
 }
