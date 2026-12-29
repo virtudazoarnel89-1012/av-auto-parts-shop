@@ -6,8 +6,9 @@ import { SAMPLE_PARTS } from "@/lib/samples";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const KEY_ = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
-/** Before opening: the list in lib/samples.ts, no prices, and nothing is sent or saved. On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
-export const SAMPLE = process.env.NEXT_PUBLIC_SAMPLE === "1" || !URL_ || !KEY_;
+const CONNECTED = !!URL_ && !!KEY_;
+/** Before opening: the parts still come from AV-AR, but nothing can be ordered, sent or saved here. On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
+export const SAMPLE = process.env.NEXT_PUBLIC_SAMPLE === "1" || !CONNECTED;
 export const db = () => createClient(URL_, KEY_, { auth: { persistSession: false } });
 
 export type Fit = { model: string; year_from: number; year_to: number; engine: string | null; notes: string | null };
@@ -48,7 +49,7 @@ export async function getSettings(): Promise<Settings> {
 
 const COLS = "id, sku, part_no, name, category, part_type, brand, side, description, warranty, weight_kg, price, universal, parts_fits(model, year_from, year_to, engine, notes), parts_photos(path, sort)";
 export async function getParts(): Promise<Part[]> {
-  if (SAMPLE) return SAMPLE_PARTS;
+  if (!CONNECTED) return SAMPLE_PARTS;
   const c = db(), rows: any[] = [];
   const stockP = c.rpc("parts_stock_public").range(0, 9999);
   for (let i = 0; ; i += 1000) { // the database hands over at most 1,000 parts at a time
@@ -60,9 +61,9 @@ export async function getParts(): Promise<Part[]> {
   const { data: st } = await stockP;
   const stock = new Map((st as any[] ?? []).map((r) => [r.product_id, r]));
   return rows.map((r) => ({
-    ...r, price: Number(r.price), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg), fits: r.parts_fits ?? [],
+    ...r, price: Number(r.price ?? 0), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg), fits: r.parts_fits ?? [],
     photos: (r.parts_photos ?? []).sort((a: any, b: any) => a.sort - b.sort).map((p: any) => `${URL_}/storage/v1/object/public/parts-photos/${p.path.split("/").map(encodeURIComponent).join("/")}`),
-    stock: Number(stock.get(r.id)?.available ?? 0), preorderLeft: Number(stock.get(r.id)?.preorder_left ?? 0),
+    stock: Number(stock.get(r.id)?.available ?? 0), preorderLeft: SAMPLE ? 0 : Number(stock.get(r.id)?.preorder_left ?? 0),
   }));
 }
 export const getPart = async (sku: string) => (await getParts()).find((p) => p.sku.toLowerCase() === sku.toLowerCase()) ?? null;

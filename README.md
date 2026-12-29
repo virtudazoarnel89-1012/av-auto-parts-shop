@@ -3,7 +3,7 @@
 Online shop for brand-new parts that fit Hyundai cars. Built from the AV Fragrance shop, with its own tables in the AV-AR database.
 
 ## Sample mode
-`NEXT_PUBLIC_SAMPLE=1` shows the parts in `lib/samples.ts` as "Price on request", with ordering off. It also hides the site from Google.
+`NEXT_PUBLIC_SAMPLE=1` shows the parts from AV-AR with ordering off. It also hides the site from Google.
 
 ## Going live
 1. Run `supabase/parts_shop.sql` in the AV-AR Supabase project (done Dec 28, 2026, with `parts_shop_02_courier_collect.sql` and `parts_shop_03_customers.sql`). It only adds tables that start with `parts_`.

@@ -49,12 +49,11 @@ export default function Buy({ p, s }: { p: Part; s: Settings }) {
   return (
     <div className="grid gap-4">
       <p className="hd text-[42px]">{p.price ? peso(p.price) : "Price on request"}</p>
-      {p.price > 0 && <p className="font-semibold" style={{ color: stock ? "var(--ok)" : "var(--bad)" }}>{held ? `${held.qty} held for you until ${new Date(held.until).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" })}` : stock ? (stock < 5 ? `Only ${stock} left` : "In stock") : "Out of stock"}</p>}
+      {p.price > 0 && s.accepting_orders && <p className="font-semibold" style={{ color: stock ? "var(--ok)" : "var(--bad)" }}>{held ? `${held.qty} held for you until ${new Date(held.until).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" })}` : stock ? (stock < 5 ? `Only ${stock} left` : "In stock") : "Out of stock"}</p>}
       {knows && <p className="box font-semibold" style={{ borderLeft: `6px solid var(--${ok ? "ok" : "bad"})` }}>{ok ? (car.year || p.universal ? `Listed as a fit for your ${name}.` : `Fits some ${name} years. Check the list below.`) : `Not listed for your ${name}. Ask us before you order.`}</p>}
-      {!p.price ? <ContactUs part={`${p.name}${p.part_no ? ` (${p.part_no})` : ""}`} />
+      {!p.price || !s.accepting_orders ? <ContactUs priced={p.price > 0} part={`${p.name}${p.part_no ? ` (${p.part_no})` : ""}`} />
         : !stock ? (p.preorderLeft ? <Preorder p={p} /> : <p className="box">Pre-orders are full or closed for this part. Please check again soon.</p>)
         : isHeavy(s, p.weight_kg) ? <div className="box"><h2 className="!text-[26px]">Heavy item, {p.weight_kg} kg</h2><p className="mt-1 mb-4">Regular couriers can&apos;t take this. Send your address and we&apos;ll reply with the freight cost before you pay.</p><RequestForm kind="Delivery quote" part={`${p.name} (${p.part_no ?? p.sku})`} /></div>
-        : !SAMPLE && !s.accepting_orders ? <p className="box">We&apos;re opening soon. You can&apos;t order yet.</p>
         : <div className="flex gap-3">
             <select aria-label="Quantity" className="fld !w-[84px]" value={Math.min(qty, Math.max(max, 1))} onChange={(e) => setQty(+e.target.value)} disabled={max < 1}>{Array.from({ length: Math.max(max, 1) }, (_, i) => <option key={i}>{i + 1}</option>)}</select>
             <button className="btn flex-1" disabled={max < 1} onClick={() => { add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, Math.min(qty, max), stock); setQty(1); }}>{max < 1 ? "All in your cart" : "Add to cart"}</button>

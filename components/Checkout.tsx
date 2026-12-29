@@ -37,7 +37,7 @@ export default function Checkout({ s, provinces, parts }: { s: Settings; provinc
 
   const sub = cart.lines.reduce((t, l) => t + Math.round(l.price * 100) * l.qty, 0) / 100, kg = Math.round(cart.lines.reduce((t, l) => t + l.kg * l.qty, 0) * 100) / 100;
   const region = provinces.find((p) => p.name === f.province)?.region, ship = region ? deliveryFee(s, region, kg) : 0, total = sub + ship, heavy = kg > s.ship_max_kg;
-  const open = SAMPLE || s.accepting_orders;
+  const open = s.accepting_orders;
 
   async function place(ev: React.FormEvent) {
     ev.preventDefault(); setFail("");

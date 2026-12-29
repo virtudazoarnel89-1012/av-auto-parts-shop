@@ -1,5 +1,4 @@
-// The parts shown before the shop opens. They have no price or stock yet, so the pages say "Price on request" and nothing can be ordered.
-// Once the shop opens, parts come from AV-AR (parts_products) instead. A missing part number or car list still has to be confirmed.
+// Backup list, used only when no database is connected. The real list, prices and photos are in AV-AR (Parts list).
 import type { Part } from "@/lib/parts";
 type Row = [sku: string, part_no: string | null, name: string, category: string, fits: [string, number, number, string?][]];
 const ROWS = [
