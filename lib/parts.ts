@@ -16,6 +16,7 @@ export type Part = {
   // price 0 = no price yet, shown as "Price on request"
   id: string; sku: string; part_no: string | null; name: string; category: string; part_type: "Genuine" | "Replacement" | "Unconfirmed";
   brand: string | null; side: string | null; description: string | null; warranty: string | null; weight_kg: number | null; price: number;
+  sub_category?: string | null; applicability?: string | null; // applicability = the cars as the price list writes them, used when there is no car list
   universal: boolean; fits: Fit[]; photos: string[]; stock: number; preorderLeft: number;
 };
 export type Settings = {
@@ -47,7 +48,7 @@ export async function getSettings(): Promise<Settings> {
   return s;
 }
 
-const COLS = "id, sku, part_no, name, category, part_type, brand, side, description, warranty, weight_kg, price, universal, parts_fits(model, year_from, year_to, engine, notes), parts_photos(path, sort)";
+const COLS = "id, sku, part_no, name, category, part_type, brand, side, description, warranty, weight_kg, price, universal, sub_category, applicability, parts_fits(model, year_from, year_to, engine, notes), parts_photos(path, sort)";
 export async function getParts(): Promise<Part[]> {
   if (!CONNECTED) return SAMPLE_PARTS;
   const c = db(), rows: any[] = [];
@@ -88,9 +89,11 @@ export const isHeavy = (s: Settings, kg: number | null) => (kg ?? 0) > s.ship_ma
 export const peso = (n: number) => "₱" + n.toLocaleString("en-PH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 export const partUrl = (p: { sku: string }) => `/p/${encodeURIComponent(p.sku.toLowerCase())}`;
 export const fitText = (f: Fit) => `${f.model} ${f.year_from === f.year_to ? f.year_from : `${f.year_from} to ${f.year_to}`}${f.engine ? `, ${f.engine}` : ""}`;
-export const fitsLine = (p: Part) => p.universal ? "Fits any car" : p.fits.length ? `Fits ${fitText(p.fits[0])}${p.fits.length > 1 ? ` and ${p.fits.length - 1} more` : ""}` : "Ask us which cars it fits";
+export const fitsLine = (p: Part) => p.universal ? "Fits any car" : p.fits.length ? `Fits ${fitText(p.fits[0])}${p.fits.length > 1 ? ` and ${p.fits.length - 1} more` : ""}` : p.applicability ? `For ${p.applicability}` : "Ask us which cars it fits";
 export type Car = { model: string; year: string };
 export const fitsCar = (p: Part, c: Car) => p.universal || p.fits.some((f) => f.model === c.model && (!c.year || (+c.year >= f.year_from && +c.year <= f.year_to)));
+/** For browsing only: the price list names this model, but the years still have to be checked */
+export const mayFit = (p: Part, c: Car) => !p.fits.length && !!p.applicability && ` ${p.applicability.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `.includes(` ${c.model.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `);
 export const payText = (s: Settings) => [s.gcash_number || !s.bank_account_no ? "GCash" : "", s.bank_account_no ? "bank transfer" : ""].filter(Boolean).join(" or ");
 export const isToken = (t?: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t ?? "");
 export const goodMobile = (m: string) => /^(09\d{9}|\+639\d{9})$/.test(m.replace(/[\s\-()]/g, ""));

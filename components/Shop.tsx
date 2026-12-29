@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import PartArt from "@/components/PartArt";
 import BrakeDrawing from "@/components/BrakeDrawing";
-import { fitsCar, fitsLine, isHeavy, partUrl, peso, type Part, type Settings } from "@/lib/parts";
+import { fitsCar, fitsLine, isHeavy, mayFit, partUrl, peso, type Part, type Settings } from "@/lib/parts";
 
 export function PartCard({ p, s }: { p: Part; s: Settings }) {
   const { add, lines } = useCart(), inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
@@ -15,7 +15,7 @@ export function PartCard({ p, s }: { p: Part; s: Settings }) {
       <Link href={partUrl(p)} className="pic block aspect-[4/3]" tabIndex={-1} aria-hidden="true">
         {p.photos[0] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.photos[0]} alt="" loading="lazy" className="w-full h-full object-contain" /> : <PartArt name={p.name} />}</Link>
       <h3 className="mt-3"><Link href={partUrl(p)}>{p.name}</Link></h3>
-      <p className="text-[15px] sub mt-1 flex-1">{fitsLine(p)}<br />Brand new{p.part_type === "Genuine" ? ", genuine" : p.part_type === "Replacement" ? ", replacement" : ""}{p.part_no && <><br /><span className="break-all">No. {p.part_no}</span></>}</p>
+      <p className="text-[15px] sub mt-1 flex-1 break-words"><span className="line-clamp-3">{fitsLine(p)}</span>Brand new{p.part_type === "Genuine" ? ", genuine" : p.part_type === "Replacement" ? ", replacement" : ""}{p.part_no && <><br /><span className="break-all">No. {p.part_no}</span></>}</p>
       <p className="hd text-[26px] mt-2">{p.price ? peso(p.price) : "Price on request"}</p>
       {p.price > 0 && s.accepting_orders && <p className="text-[15px] font-semibold" style={{ color: p.stock ? "var(--ok)" : "var(--bad)" }}>{p.stock ? (p.stock < 5 ? `Only ${p.stock} left` : "In stock") : "Out of stock"}</p>}
       {direct ? <button className="btn mt-2.5 !px-2" disabled={inCart >= Math.min(p.stock, 10)} onClick={() => add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, 1, p.stock)}>
@@ -38,8 +38,8 @@ export default function Shop({ parts, s }: { parts: Part[]; s: Settings }) {
   const range = models.get(car.model), years = range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[1] - i) : [];
   const active = range ? car : { model: "", year: "" }; // a saved car that no part fits any more is ignored
   const words = q.toLowerCase().replace(/[-,]/g, " ").split(/\s+/).filter(Boolean);
-  const shown = parts.filter((p) => (!active.model || fitsCar(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && words.every((w) => {
-    const hay = `${p.name} ${p.sku} ${p.part_no ?? ""} ${p.brand ?? ""} ${p.fits.map((f) => f.model).join(" ")}`.toLowerCase();
+  const shown = parts.filter((p) => (!active.model || fitsCar(p, active) || mayFit(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && words.every((w) => {
+    const hay = `${p.name} ${p.sku} ${p.part_no ?? ""} ${p.brand ?? ""} ${p.sub_category ?? ""} ${p.applicability ?? ""} ${p.fits.map((f) => f.model).join(" ")}`.toLowerCase();
     return hay.includes(w) || hay.replace(/-/g, "").includes(q.toLowerCase().replace(/[\s-]/g, "")); }));
   const go = () => top.current?.scrollIntoView();
   const clear = () => { setQ(""); setCat(""); setType(""); setCar({ model: "", year: "" }); setN(PAGE); };
