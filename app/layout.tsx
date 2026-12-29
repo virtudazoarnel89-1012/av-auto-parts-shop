@@ -9,7 +9,7 @@ export const revalidate = 60; // changes in AV-AR show within a minute
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "AV Auto Parts: brand-new parts for Hyundai cars in the Philippines", template: "%s | AV Auto Parts" },
-  description: "Brand-new spare parts that fit Hyundai cars. Find parts by model and year, pay by GCash, and get them delivered anywhere in the Philippines. Independent seller.",
+  description: "Brand-new spare parts that fit Hyundai cars. Find parts by model and year, pay by GCash, and get them delivered anywhere in the Philippines. Kia and Chevrolet parts on request. Independent seller.",
   openGraph: { type: "website", siteName: "AV Auto Parts", locale: "en_PH" },
   ...(SAMPLE ? { robots: { index: false, follow: false } } : {}),
 };

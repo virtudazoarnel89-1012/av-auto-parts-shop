@@ -74,7 +74,7 @@ export default function Shop({ first, facts, s }: { first: Packed; facts: Facts;
         <div className="flex justify-between items-center min-h-[48px]"><span aria-live="polite">{searching ? (failed ? "" : "Loading all parts…") : `${count.toLocaleString("en-PH")} ${count === 1 ? "part" : "parts"}`}</span>{filtered && <button className="link min-h-[44px]" onClick={clear}>Clear filters</button>}</div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 mt-1">{!searching && shown.slice(0, n).map((p) => <PartCard key={p.id} p={p} s={s} />)}</div>
         {waiting && failed && <p className="box mt-4">The full parts list didn&apos;t load. <button className="link" onClick={load}>Try again</button></p>}
-        {!searching && !shown.length && <p className="box">{parts.length ? <>No part matches. Clear the filters, or <a href="#fit" className="link">ask us to find it</a>.</> : "Our parts are coming soon."}</p>}
+        {!searching && !shown.length && <p className="box">{parts.length ? <>No part matches. Clear the filters, or <a href="#fit" className="link">ask us to find it</a>. For Kia or Chevrolet, <a href="#kia-chevrolet" className="link">ask us to check the stock</a>.</> : "Our parts are coming soon."}</p>}
         {!searching && count > n && !(waiting && failed) && <div className="text-center mt-8"><button className="btn-o" disabled={waiting} onClick={() => setN(n + PAGE)}>{waiting ? "Loading all parts…" : "Show more parts"}</button></div>}
       </section>
     </>
