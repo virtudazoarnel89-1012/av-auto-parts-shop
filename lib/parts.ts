@@ -49,25 +49,57 @@ export async function getSettings(): Promise<Settings> {
 }
 
 const COLS = "id, sku, part_no, name, category, part_type, brand, side, description, warranty, weight_kg, price, universal, sub_category, applicability, parts_fits(model, year_from, year_to, engine, notes), parts_photos(path, sort)";
+/** "FILTER-AIR CLEANER,RH" reads better as "Filter-air cleaner, RH" */
+const KEEP = /\b(a\/c|abs|ecu|ecm|egr|pcv|dpf|led|rh|lh|tci|crdi|dohc|sohc|t\/m|m\/t|a\/t|tdc|cvvt|lpg|usb|id|od|w\/)\b/g;
+const nice = (n: string) => { if (/[a-z]/.test(n)) return n; const t = n.toLowerCase().replace(/\s*,\s*/g, ", ").replace(/\s+/g, " ").replace(KEEP, (x) => x.toUpperCase()); return t[0].toUpperCase() + t.slice(1); };
+const toPart = (r: any, st?: any): Part => ({
+  ...r, name: nice(r.name), brand: /^(hpc|htb)$/i.test(r.brand ?? "") ? null : r.brand,   // HPC and HTB are list codes, not brands
+  price: Number(r.price ?? 0), weight_kg: r.weight_kg == null ? null : Number(r.weight_kg), fits: r.parts_fits ?? [], parts_fits: undefined, parts_photos: undefined,
+  photos: (r.parts_photos ?? []).sort((a: any, b: any) => a.sort - b.sort).map((p: any) => `${URL_}/storage/v1/object/public/parts-photos/${p.path.split("/").map(encodeURIComponent).join("/")}`),
+  stock: Number(st?.available ?? 0), preorderLeft: SAMPLE ? 0 : Number(st?.preorder_left ?? 0),
+});
+/** Everything in pages of 1,000, the most the database hands over at a time. An error keeps the last good page instead of showing an empty shop. */
+async function pages(get: (from: number, to: number) => PromiseLike<{ data: any; error: any }>) {
+  const rows: any[] = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await get(i, i + 999);
+    if (error) throw new Error(`Could not load the parts: ${error.message}`);
+    rows.push(...(data ?? [])); if ((data ?? []).length < 1000) return rows;
+  }
+}
+// Before opening nothing can be ordered, so stock is not asked for
+const stockRows = () => (SAMPLE ? Promise.resolve([]) : pages((a, b) => db().rpc("parts_stock_public").order("product_id").range(a, b)));
+
 export async function getParts(): Promise<Part[]> {
   if (!CONNECTED) return SAMPLE_PARTS;
-  const c = db(), rows: any[] = [];
-  const stockP = c.rpc("parts_stock_public").range(0, 9999);
-  for (let i = 0; ; i += 1000) { // the database hands over at most 1,000 parts at a time
-    const { data, error } = await c.from("parts_products").select(COLS).eq("status", "Active").order("name").order("id").range(i, i + 999);
-    if (error) throw new Error(`Could not load the parts: ${error.message}`); // keeps the last good page instead of showing an empty shop
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < 1000) break;
-  }
-  const { data: st } = await stockP;
-  const stock = new Map((st as any[] ?? []).map((r) => [r.product_id, r]));
-  return rows.map((r) => ({
-    ...r, price: Number(r.price ?? 0), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg), fits: r.parts_fits ?? [],
-    photos: (r.parts_photos ?? []).sort((a: any, b: any) => a.sort - b.sort).map((p: any) => `${URL_}/storage/v1/object/public/parts-photos/${p.path.split("/").map(encodeURIComponent).join("/")}`),
-    stock: Number(stock.get(r.id)?.available ?? 0), preorderLeft: SAMPLE ? 0 : Number(stock.get(r.id)?.preorder_left ?? 0),
-  }));
+  const [rows, st] = await Promise.all([pages((a, b) => db().from("parts_products").select(COLS).eq("status", "Active").order("name").order("id").range(a, b)), stockRows()]);
+  const stock = new Map(st.map((r) => [r.product_id, r]));
+  return rows.map((r) => toPart(r, stock.get(r.id)));
 }
-export const getPart = async (sku: string) => (await getParts()).find((p) => p.sku.toLowerCase() === sku.toLowerCase()) ?? null;
+export async function getPart(sku: string): Promise<Part | null> {
+  const code = sku.toUpperCase();
+  if (!CONNECTED) return SAMPLE_PARTS.find((p) => p.sku === code) ?? null;
+  const { data, error } = await db().from("parts_products").select(COLS).eq("status", "Active").eq("sku", code).maybeSingle();
+  if (error) throw new Error(`Could not load the part: ${error.message}`);
+  if (!data) return null;
+  const { data: st } = SAMPLE ? { data: null } : await db().rpc("parts_stock_public").eq("product_id", (data as any).id).maybeSingle();
+  return toPart(data, st);
+}
+
+// ---- The list the browser searches. Only what a card needs, written short, so thousands of parts stay quick on a phone. ----
+type Short = [id: string, sku: string, no: string | null, name: string, cat: number, type: number, price: number, kg: number | null, stock: number, pre: number, sub: string | null, text: string | null, brand: string | null, photo: string | null, universal: 0 | 1, fits: [number, number, number, string?][]];
+export type Packed = { cats: string[]; models: string[]; rows: Short[] };
+const TYPES = ["Unconfirmed", "Genuine", "Replacement"] as const;
+const ORDER = ["Filters", "Brakes", "Maintenance", "Suspension", "Steering", "Cooling", "Electrical", "Engine", "Fuel system"];   // what repair shops ask for most
+export function pack(parts: Part[]): Packed {
+  const cats: string[] = [], models: string[] = [], at = (l: string[], v: string) => { const i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }, rank = (p: Part) => { const i = ORDER.indexOf(p.category); return (p.photos.length ? 0 : 100) + (i < 0 ? 50 : i); };
+  const rows = [...parts].sort((a, b) => rank(a) - rank(b)).map((p): Short => [p.id, p.sku, p.part_no, p.name, at(cats, p.category), TYPES.indexOf(p.part_type), p.price, p.weight_kg, p.stock, p.preorderLeft, p.sub_category ?? null, p.applicability ?? null, p.brand, p.photos[0] ?? null, p.universal ? 1 : 0,
+    p.fits.map((f) => (f.engine ? [at(models, f.model), f.year_from, f.year_to, f.engine] : [at(models, f.model), f.year_from, f.year_to]))]);
+  return { cats, models, rows };
+}
+export const unpack = (x: Packed): Part[] => x.rows.map(([id, sku, part_no, name, cat, type, price, weight_kg, stock, preorderLeft, sub_category, applicability, brand, photo, universal, fits]) => ({
+  id, sku, part_no, name, category: x.cats[cat], part_type: TYPES[type], price, weight_kg, stock, preorderLeft, sub_category, applicability, brand, photos: photo ? [photo] : [], universal: !!universal, side: null, description: null, warranty: null,
+  fits: fits.map(([m, year_from, year_to, engine]) => ({ model: x.models[m], year_from, year_to, engine: engine ?? null, notes: null })) }));
 
 // ---- Delivery ----
 export const REGIONS = ["Metro Manila", "Luzon", "Visayas", "Mindanao"] as const;
@@ -89,11 +121,16 @@ export const isHeavy = (s: Settings, kg: number | null) => (kg ?? 0) > s.ship_ma
 export const peso = (n: number) => "₱" + n.toLocaleString("en-PH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 export const partUrl = (p: { sku: string }) => `/p/${encodeURIComponent(p.sku.toLowerCase())}`;
 export const fitText = (f: Fit) => `${f.model} ${f.year_from === f.year_to ? f.year_from : `${f.year_from} to ${f.year_to}`}${f.engine ? `, ${f.engine}` : ""}`;
-export const fitsLine = (p: Part) => p.universal ? "Fits any car" : p.fits.length ? `Fits ${fitText(p.fits[0])}${p.fits.length > 1 ? ` and ${p.fits.length - 1} more` : ""}` : p.applicability ? `For ${p.applicability}` : "Ask us which cars it fits";
+/** Models the price list names without years. They still have to be checked. */
+export const otherModels = (p: Part) => (p.applicability ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+export const fitsLine = (p: Part) => { const more = p.fits.length - 1 + (p.fits.length ? otherModels(p).length : 0); return p.universal ? "Fits any car" : p.fits.length ? `Fits ${fitText(p.fits[0])}${more ? ` and ${more} more` : ""}` : p.applicability ? `For ${p.applicability}` : "Ask us which cars it fits"; };
 export type Car = { model: string; year: string };
 export const fitsCar = (p: Part, c: Car) => p.universal || p.fits.some((f) => f.model === c.model && (!c.year || (+c.year >= f.year_from && +c.year <= f.year_to)));
 /** For browsing only: the price list names this model, but the years still have to be checked */
-export const mayFit = (p: Part, c: Car) => !p.fits.length && !!p.applicability && ` ${p.applicability.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `.includes(` ${c.model.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `);
+const plain = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+export const mayFit = (p: Part, c: Car) => !!p.applicability && !p.fits.some((f) => f.model === c.model) && otherModels(p).some((m) => plain(m) === plain(c.model) || (!p.fits.length && !MORE_MODELS.includes(m) && plain(m).startsWith(plain(c.model))));
+/** Models that can be picked even when no part lists their years yet */
+export const MORE_MODELS = ["Azera", "Coupe", "Creta", "Equus", "Genesis", "Grand i10", "H-100", "i20", "i30", "Ioniq", "Kona", "Palisade", "Porter", "Reina", "Starex", "Venue"];
 export const payText = (s: Settings) => [s.gcash_number || !s.bank_account_no ? "GCash" : "", s.bank_account_no ? "bank transfer" : ""].filter(Boolean).join(" or ");
 export const isToken = (t?: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t ?? "");
 export const goodMobile = (m: string) => /^(09\d{9}|\+639\d{9})$/.test(m.replace(/[\s\-()]/g, ""));

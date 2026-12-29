@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import PartArt from "@/components/PartArt";
 import BrakeDrawing from "@/components/BrakeDrawing";
-import { fitsCar, fitsLine, isHeavy, mayFit, partUrl, peso, type Part, type Settings } from "@/lib/parts";
+import { fitsCar, fitsLine, isHeavy, mayFit, MORE_MODELS, otherModels, unpack, partUrl, peso, type Packed, type Part, type Settings } from "@/lib/parts";
 
 export function PartCard({ p, s }: { p: Part; s: Settings }) {
   const { add, lines } = useCart(), inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
@@ -26,21 +26,24 @@ export function PartCard({ p, s }: { p: Part; s: Settings }) {
 }
 
 const PAGE = 24;
-export default function Shop({ parts, s }: { parts: Part[]; s: Settings }) {
+export default function Shop({ list, s }: { list: Packed; s: Settings }) {
   const { car, setCar } = useCart(), top = useRef<HTMLElement>(null);
+  const parts = useMemo(() => unpack(list), [list]);
   const [q, setQ] = useState(""), [cat, setCat] = useState(""), [type, setType] = useState(""), [n, setN] = useState(PAGE);
   const models = useMemo(() => {
     const m = new Map<string, [number, number]>();
     parts.forEach((p) => p.fits.forEach((f) => { const r = m.get(f.model); m.set(f.model, r ? [Math.min(r[0], f.year_from), Math.max(r[1], f.year_to)] : [f.year_from, f.year_to]); }));
+    const named = new Set(parts.flatMap((p) => (p.applicability ? otherModels(p) : [])));
+    MORE_MODELS.forEach((x) => { if (named.has(x) && !m.has(x)) m.set(x, [1, 0]); });   // no years yet
     return new Map([...m].sort((a, b) => a[0].localeCompare(b[0])));
   }, [parts]);
   const cats = useMemo(() => [...new Set(parts.map((p) => p.category))].sort(), [parts]);
   const range = models.get(car.model), years = range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[1] - i) : [];
   const active = range ? car : { model: "", year: "" }; // a saved car that no part fits any more is ignored
   const words = q.toLowerCase().replace(/[-,]/g, " ").split(/\s+/).filter(Boolean);
-  const shown = parts.filter((p) => (!active.model || fitsCar(p, active) || mayFit(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && words.every((w) => {
+  const shown = useMemo(() => parts.filter((p) => (!active.model || fitsCar(p, active) || mayFit(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && words.every((w) => {
     const hay = `${p.name} ${p.sku} ${p.part_no ?? ""} ${p.brand ?? ""} ${p.sub_category ?? ""} ${p.applicability ?? ""} ${p.fits.map((f) => f.model).join(" ")}`.toLowerCase();
-    return hay.includes(w) || hay.replace(/-/g, "").includes(q.toLowerCase().replace(/[\s-]/g, "")); }));
+    return hay.includes(w) || hay.replace(/-/g, "").includes(q.toLowerCase().replace(/[\s-]/g, "")); })), [parts, active.model, active.year, cat, type, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = () => top.current?.scrollIntoView();
   const clear = () => { setQ(""); setCat(""); setType(""); setCar({ model: "", year: "" }); setN(PAGE); };
   return (
@@ -52,7 +55,7 @@ export default function Shop({ parts, s }: { parts: Part[]; s: Settings }) {
             <p className="text-lg mt-3">Brand-new parts, delivered nationwide. Pick your car to see only the parts that fit it.</p>
             <form className="grid grid-cols-2 gap-2.5 p-4 mt-5 rounded-[3px]" style={{ background: "var(--bg)", color: "var(--ink)" }} onSubmit={(e) => { e.preventDefault(); go(); }}>
               <div><label className="lbl" htmlFor="car-model">Model</label><select id="car-model" className="fld" value={active.model} onChange={(e) => { setCar({ model: e.target.value, year: "" }); setN(PAGE); }}><option value="">All models</option>{[...models.keys()].map((m) => <option key={m}>{m}</option>)}</select></div>
-              <div><label className="lbl" htmlFor="car-year">Year</label><select id="car-year" className="fld disabled:opacity-60" disabled={!range} value={active.year} onChange={(e) => setCar({ ...car, year: e.target.value })}><option value="">Any year</option>{years.map((y) => <option key={y}>{y}</option>)}</select></div>
+              <div><label className="lbl" htmlFor="car-year">Year</label><select id="car-year" className="fld disabled:opacity-60" disabled={!years.length} value={active.year} onChange={(e) => setCar({ ...car, year: e.target.value })}><option value="">Any year</option>{years.map((y) => <option key={y}>{y}</option>)}</select></div>
               <button className="btn col-span-2">Show parts that fit</button>
             </form>
           </div>
