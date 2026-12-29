@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/components/Cart";
+import ContactUs from "@/components/ContactUs";
 import RequestForm from "@/components/RequestForm";
 import { SAMPLE, db, fitsCar, fitsLine, goodEmail, goodMobile, isHeavy, isToken, peso, type Part, type Settings } from "@/lib/parts";
 
@@ -50,7 +51,7 @@ export default function Buy({ p, s }: { p: Part; s: Settings }) {
       <p className="hd text-[42px]">{p.price ? peso(p.price) : "Price on request"}</p>
       {p.price > 0 && <p className="font-semibold" style={{ color: stock ? "var(--ok)" : "var(--bad)" }}>{held ? `${held.qty} held for you until ${new Date(held.until).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" })}` : stock ? (stock < 5 ? `Only ${stock} left` : "In stock") : "Out of stock"}</p>}
       {knows && <p className="box font-semibold" style={{ borderLeft: `6px solid var(--${ok ? "ok" : "bad"})` }}>{ok ? (car.year || p.universal ? `Listed as a fit for your ${name}.` : `Fits some ${name} years. Check the list below.`) : `Not listed for your ${name}. Ask us before you order.`}</p>}
-      {!p.price ? <p className="box">We&apos;re opening soon, so you can&apos;t order yet. We confirm the price, stock and fit for your car before you pay.</p>
+      {!p.price ? <ContactUs part={`${p.name}${p.part_no ? ` (${p.part_no})` : ""}`} />
         : !stock ? (p.preorderLeft ? <Preorder p={p} /> : <p className="box">Pre-orders are full or closed for this part. Please check again soon.</p>)
         : isHeavy(s, p.weight_kg) ? <div className="box"><h2 className="!text-[26px]">Heavy item, {p.weight_kg} kg</h2><p className="mt-1 mb-4">Regular couriers can&apos;t take this. Send your address and we&apos;ll reply with the freight cost before you pay.</p><RequestForm kind="Delivery quote" part={`${p.name} (${p.part_no ?? p.sku})`} /></div>
         : !SAMPLE && !s.accepting_orders ? <p className="box">We&apos;re opening soon. You can&apos;t order yet.</p>

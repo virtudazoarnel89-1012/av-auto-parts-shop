@@ -61,7 +61,7 @@ export default function Shop({ parts, s }: { parts: Part[]; s: Settings }) {
       </section>
       <section id="parts" ref={top} className="wrap py-11">
         <h2>{active.model ? `Parts for ${active.model}${active.year ? ` ${active.year}` : ""}` : "Parts"}</h2>
-        {!s.accepting_orders && <p className="box mt-4">We&apos;re opening soon. You can look at the parts now and order when we open.</p>}
+        {!s.accepting_orders && <p className="box mt-4">We&apos;re opening soon and online ordering is off. For prices, open a part and text or call us.</p>}
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-2.5 mt-4">
           <input className="fld col-span-2 md:col-span-1" type="search" placeholder="Part name or number" aria-label="Search parts" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); }} />
           <select className="fld" aria-label="Category" value={cat} onChange={(e) => { setCat(e.target.value); setN(PAGE); }}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>

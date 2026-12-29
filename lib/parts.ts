@@ -25,9 +25,11 @@ export type Settings = {
   ship_days_metro: string; ship_days_luzon: string; ship_days_visayas: string; ship_days_mindanao: string;
   ship_base_kg: number; ship_per_kg: number; ship_max_kg: number; preorder_hold_days: number;
 };
+/** Same number as AV Fragrance, no email by choice. Once the shop opens it comes from parts_settings. */
+export const CONTACT = { mobile: "09474208456" };
 const DEFAULTS: Settings = {
   gcash_number: null, gcash_name: null, bank_name: null, bank_account_name: null, bank_account_no: null,
-  contact_email: null, contact_mobile: null, location: "Taguig City", facebook_url: null, accepting_orders: false, ship_collect: true,
+  contact_email: null, contact_mobile: CONTACT.mobile, location: "Taguig City", facebook_url: null, accepting_orders: false, ship_collect: true,
   ship_fee_metro: 0, ship_fee_luzon: 120, ship_fee_visayas: 150, ship_fee_mindanao: 170,
   ship_days_metro: "3 to 4 days", ship_days_luzon: "5 to 7 days", ship_days_visayas: "7 to 10 days", ship_days_mindanao: "7 to 10 days",
   ship_base_kg: 3, ship_per_kg: 0, ship_max_kg: 20, preorder_hold_days: 7,

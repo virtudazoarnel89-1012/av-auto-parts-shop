@@ -1,6 +1,7 @@
 "use client";
 // Fit check, delivery quote and contact message. All three go to the parts_messages table.
 import { useState } from "react";
+import ContactUs from "@/components/ContactUs";
 import { SAMPLE, db, goodEmail, goodMobile } from "@/lib/parts";
 type Kind = "Fit request" | "Message" | "Delivery quote";
 export default function RequestForm({ kind, part = "" }: { kind: Kind; part?: string }) {
@@ -15,13 +16,13 @@ export default function RequestForm({ kind, part = "" }: { kind: Kind; part?: st
     if (f.email && !goodEmail(f.email)) return setErr("Check your email address.");
     if (kind === "Fit request" && (!f.part_needed.trim() || !(f.vehicle.trim() || f.chassis_no.trim()))) return setErr("Enter the part you need, and your car model or chassis number.");
     if (kind !== "Fit request" && f.message.trim().length < 5) return setErr(kind === "Message" ? "Write your message." : "Enter your delivery address.");
-    if (SAMPLE) return setErr("We're not open yet, so this was not sent. Please check back soon.");
     setState("busy");
     const { error } = await db().rpc("parts_send_message", { p: { ...f, kind } });
     if (error) { setErr(error.message); return setState(""); }
     fetch("/api/notify", { method: "POST", keepalive: true }).catch(() => {});
     setState("sent");
   }
+  if (SAMPLE) return <ContactUs part={part} />;
   if (state === "sent") return <p className="box" role="status"><b>Request sent.</b> We&apos;ll text or call you at {f.mobile}.</p>;
   return (
     <form onSubmit={send} noValidate className="grid gap-3.5">
