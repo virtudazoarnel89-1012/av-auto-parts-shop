@@ -17,6 +17,6 @@ export default function BrakeDrawing({ onPick }: { onPick: (q: string) => void }
         <g fill="#ffc928" stroke="#241719" strokeWidth={3}><path d="M368 132q34 20 36 83q-2 63-36 83l-14-12q20-30 20-71t-20-71z" /><path d="M412 132q34 20 36 83q-2 63-36 83l-14-12q20-30 20-71t-20-71z" /></g>
         <g fill="#8c0d17"><path d="M500 118q74-8 98 40v114q-24 48-98 40l-8-36q44 2 44-30v-62q0-32-44-30z" /><ellipse cx="576" cy="190" rx="13" ry="22" /><ellipse cx="576" cy="242" rx="13" ry="22" /><path d="M520 118v-22h26v24M520 312v22h26v-24" /></g>
       </g>
-      <T q="hub" x={82} y={330} label="Hub" /><T q="rotor" x={246} y={406} label="Rotor" /><T q="pads" x={402} y={344} label="Pads" /><T q="caliper" x={560} y={380} label="Caliper" />
+      <T q="hub" x={82} y={330} label="Hub" /><T q="brake" x={246} y={406} label="Rotor" /><T q="pads" x={402} y={344} label="Pads" /><T q="brake" x={560} y={380} label="Caliper" />
     </svg>);
 }

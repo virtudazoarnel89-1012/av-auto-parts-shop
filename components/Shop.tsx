@@ -9,18 +9,18 @@ import { SAMPLE, fitsCar, fitsLine, isHeavy, partUrl, peso, type Part, type Sett
 
 export function PartCard({ p, s }: { p: Part; s: Settings }) {
   const { add, lines } = useCart(), inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
-  const direct = p.stock > 0 && !isHeavy(s, p.weight_kg) && (SAMPLE || s.accepting_orders);
+  const direct = p.price > 0 && p.stock > 0 && !isHeavy(s, p.weight_kg) && (SAMPLE || s.accepting_orders);
   return (
     <article className="flex flex-col">
       <Link href={partUrl(p)} className="pic block aspect-[4/3]" tabIndex={-1} aria-hidden="true">
         {p.photos[0] ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.photos[0]} alt="" loading="lazy" className="w-full h-full object-contain" /> : <PartArt name={p.name} />}</Link>
       <h3 className="mt-3"><Link href={partUrl(p)}>{p.name}</Link></h3>
       <p className="text-[15px] sub mt-1 flex-1">{fitsLine(p)}<br />Brand new{p.part_type === "Genuine" ? ", genuine" : p.part_type === "Replacement" ? ", replacement" : ""}{p.part_no && <><br /><span className="break-all">No. {p.part_no}</span></>}</p>
-      <p className="hd text-[26px] mt-2">{peso(p.price)}</p>
-      <p className="text-[15px] font-semibold" style={{ color: p.stock ? "var(--ok)" : "var(--bad)" }}>{p.stock ? (p.stock < 5 ? `Only ${p.stock} left` : "In stock") : "Out of stock"}</p>
+      <p className="hd text-[26px] mt-2">{p.price ? peso(p.price) : "Price on request"}</p>
+      {p.price > 0 && <p className="text-[15px] font-semibold" style={{ color: p.stock ? "var(--ok)" : "var(--bad)" }}>{p.stock ? (p.stock < 5 ? `Only ${p.stock} left` : "In stock") : "Out of stock"}</p>}
       {direct ? <button className="btn mt-2.5 !px-2" disabled={inCart >= Math.min(p.stock, 10)} onClick={() => add({ id: p.id, sku: p.sku, name: p.name, fits: fitsLine(p), price: p.price, kg: p.weight_kg ?? 0, photo: p.photos[0] ?? null }, 1, p.stock)}>
           {inCart ? <><Check size={17} /> In cart ({inCart})</> : "Add to cart"}</button>
-        : <Link href={partUrl(p)} className={`btn mt-2.5 !px-2 ${p.stock ? "" : "y"}`}>{!p.stock && p.preorderLeft ? "Pre-order free" : p.stock && isHeavy(s, p.weight_kg) ? "Ask for delivery" : "View details"}</Link>}
+        : <Link href={partUrl(p)} className={`btn mt-2.5 !px-2 ${p.stock || !p.price ? "" : "y"}`}>{!p.stock && p.preorderLeft ? "Pre-order free" : p.stock && isHeavy(s, p.weight_kg) ? "Ask for delivery" : "View details"}</Link>}
     </article>
   );
 }
@@ -61,11 +61,11 @@ export default function Shop({ parts, s }: { parts: Part[]; s: Settings }) {
       </section>
       <section id="parts" ref={top} className="wrap py-11">
         <h2>{active.model ? `Parts for ${active.model}${active.year ? ` ${active.year}` : ""}` : "Parts"}</h2>
-        {!SAMPLE && !s.accepting_orders && <p className="box mt-4">We&apos;re opening soon. You can look at the parts now and order when we open.</p>}
+        {!s.accepting_orders && <p className="box mt-4">We&apos;re opening soon. You can look at the parts now and order when we open.</p>}
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-2.5 mt-4">
           <input className="fld col-span-2 md:col-span-1" type="search" placeholder="Part name or number" aria-label="Search parts" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); }} />
           <select className="fld" aria-label="Category" value={cat} onChange={(e) => { setCat(e.target.value); setN(PAGE); }}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
-          <select className="fld" aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setN(PAGE); }}><option value="">All types</option><option>Genuine</option><option>Replacement</option></select>
+          {parts.some((p) => p.part_type !== "Unconfirmed") && <select className="fld" aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setN(PAGE); }}><option value="">All types</option><option>Genuine</option><option>Replacement</option></select>}
         </div>
         <div className="flex justify-between items-center min-h-[48px]"><span aria-live="polite">{shown.length} {shown.length === 1 ? "part" : "parts"}</span>{(q || cat || type || active.model) && <button className="link min-h-[44px]" onClick={clear}>Clear filters</button>}</div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 mt-1">{shown.slice(0, n).map((p) => <PartCard key={p.id} p={p} s={s} />)}</div>

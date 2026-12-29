@@ -15,7 +15,7 @@ export default function RequestForm({ kind, part = "" }: { kind: Kind; part?: st
     if (f.email && !goodEmail(f.email)) return setErr("Check your email address.");
     if (kind === "Fit request" && (!f.part_needed.trim() || !(f.vehicle.trim() || f.chassis_no.trim()))) return setErr("Enter the part you need, and your car model or chassis number.");
     if (kind !== "Fit request" && f.message.trim().length < 5) return setErr(kind === "Message" ? "Write your message." : "Enter your delivery address.");
-    if (SAMPLE) return setErr("This is a sample shop, so nothing was sent.");
+    if (SAMPLE) return setErr("We're not open yet, so this was not sent. Please check back soon.");
     setState("busy");
     const { error } = await db().rpc("parts_send_message", { p: { ...f, kind } });
     if (error) { setErr(error.message); return setState(""); }

@@ -6,12 +6,13 @@ import { SAMPLE_PARTS } from "@/lib/samples";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const KEY_ = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
-/** Sample mode: made-up parts, nothing is sent or saved. On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
+/** Before opening: the list in lib/samples.ts, no prices, and nothing is sent or saved. On when NEXT_PUBLIC_SAMPLE=1 or no database is connected. */
 export const SAMPLE = process.env.NEXT_PUBLIC_SAMPLE === "1" || !URL_ || !KEY_;
 export const db = () => createClient(URL_, KEY_, { auth: { persistSession: false } });
 
 export type Fit = { model: string; year_from: number; year_to: number; engine: string | null; notes: string | null };
 export type Part = {
+  // price 0 = no price yet, shown as "Price on request"
   id: string; sku: string; part_no: string | null; name: string; category: string; part_type: "Genuine" | "Replacement" | "Unconfirmed";
   brand: string | null; side: string | null; description: string | null; warranty: string | null; weight_kg: number | null; price: number;
   universal: boolean; fits: Fit[]; photos: string[]; stock: number; preorderLeft: number;

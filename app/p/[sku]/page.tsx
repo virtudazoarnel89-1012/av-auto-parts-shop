@@ -15,7 +15,7 @@ export default async function PartPage({ params }: P) {
   if (!p) notFound();
   const rows = [["Condition", "Brand new"], ["Type", p.part_type === "Genuine" ? "Genuine" : p.part_type === "Replacement" ? "Replacement brand" : null], ["Part number", p.part_no], ["Our code", p.sku], ["Brand", p.brand], ["Side", p.side], ["Weight", p.weight_kg ? `${p.weight_kg} kg` : null], ["Warranty", p.warranty]].filter(([, v]) => v);
   const ld = { "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.sku, ...(p.part_no ? { mpn: p.part_no } : {}), ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}), ...(p.photos.length ? { image: p.photos } : {}),
-    offers: { "@type": "Offer", price: p.price.toFixed(2), priceCurrency: "PHP", itemCondition: "https://schema.org/NewCondition", url: SITE_URL + partUrl(p), availability: `https://schema.org/${p.stock ? "InStock" : p.preorderLeft ? "PreOrder" : "OutOfStock"}` } };
+    ...(p.price ? { offers: { "@type": "Offer", price: p.price.toFixed(2), priceCurrency: "PHP", itemCondition: "https://schema.org/NewCondition", url: SITE_URL + partUrl(p), availability: `https://schema.org/${p.stock ? "InStock" : p.preorderLeft ? "PreOrder" : "OutOfStock"}` } } : {}) };
   return (
     <div className="wrap py-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />

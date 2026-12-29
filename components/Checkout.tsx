@@ -55,7 +55,7 @@ export default function Checkout({ s, provinces, parts }: { s: Settings; provinc
     const rp = receiptProblem(file); if (rp) e.receipt = rp;
     setErrs(e);
     if (Object.keys(e).length) { setFail("Please fix the fields marked in red."); setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(), 0); return; }
-    if (SAMPLE) return setFail("This is a sample shop, so no order was placed.");
+    if (SAMPLE) return setFail("We're not open yet, so no order was placed.");
     setBusy(true);
     try {
       if (done.current?.f !== file) done.current = { f: file!, path: await uploadReceipt(file!) };
