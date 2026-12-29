@@ -22,6 +22,7 @@ export type Part = {
 export type Settings = {
   gcash_number: string | null; gcash_name: string | null; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null;
   contact_email: string | null; contact_mobile: string | null; location: string | null; facebook_url: string | null; accepting_orders: boolean;
+  pay_methods?: string | null; // "GCash or BPI", from AV-AR. The account numbers are only texted to customers
   requests_on: boolean; // true = shops send an order without paying, and we text them the total
   ship_collect: boolean; // true = the customer pays the courier on delivery, so checkout adds no fee
   ship_fee_metro: number; ship_fee_luzon: number; ship_fee_visayas: number; ship_fee_mindanao: number;
@@ -42,9 +43,9 @@ const NUMS = ["ship_fee_metro", "ship_fee_luzon", "ship_fee_visayas", "ship_fee_
 export async function getSettings(): Promise<Settings> {
   if (!CONNECTED) return DEFAULTS;
   if (SAMPLE) {
-    const { data, error } = await db().from("parts_settings").select("requests_on").eq("id", 1).maybeSingle();
+    const { data, error } = await db().from("parts_settings").select("requests_on, pay_methods").eq("id", 1).maybeSingle();
     if (error) console.error("getSettings", error.message);
-    return { ...DEFAULTS, requests_on: !!data?.requests_on };
+    return { ...DEFAULTS, requests_on: !!data?.requests_on, pay_methods: data?.pay_methods ?? null };
   }
   const { data, error } = await db().from("parts_settings").select("*").eq("id", 1).maybeSingle();
   if (error) console.error("getSettings", error.message);
@@ -158,7 +159,7 @@ const plain = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, " ").tri
 export const mayFit = (p: Part, c: Car) => !!p.applicability && !p.fits.some((f) => f.model === c.model) && otherModels(p).some((m) => plain(m) === plain(c.model) || (!p.fits.length && !MORE_MODELS.includes(m) && plain(m).startsWith(plain(c.model))));
 /** Models that can be picked even when no part lists their years yet */
 export const MORE_MODELS = ["Azera", "Coupe", "Creta", "Equus", "Genesis", "Grand i10", "H-100", "i20", "i30", "Ioniq", "Kona", "Palisade", "Porter", "Reina", "Starex", "Venue"];
-export const payText = (s: Settings) => [s.gcash_number || !s.bank_account_no ? "GCash" : "", s.bank_account_no ? "bank transfer" : ""].filter(Boolean).join(" or ");
+export const payText = (s: Settings) => s.pay_methods || [s.gcash_number || !s.bank_account_no ? "GCash" : "", s.bank_account_no ? "bank transfer" : ""].filter(Boolean).join(" or ");
 export const isToken = (t?: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t ?? "");
 export const goodMobile = (m: string) => /^(09\d{9}|\+639\d{9})$/.test(m.replace(/[\s\-()]/g, ""));
 export const goodEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e.trim());
