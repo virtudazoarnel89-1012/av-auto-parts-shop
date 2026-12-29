@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import PartArt from "@/components/PartArt";
 import BrakeDrawing from "@/components/BrakeDrawing";
-import { fitsCar, fitsLine, isHeavy, mayFit, MORE_MODELS, otherModels, unpack, partUrl, peso, type Packed, type Part, type Settings } from "@/lib/parts";
+import { FIRST, fitsCar, fitsLine, isHeavy, mayFit, unpack, partUrl, peso, type Facts, type Packed, type Part, type Settings } from "@/lib/parts";
 
 export function PartCard({ p, s }: { p: Part; s: Settings }) {
   const { add, lines } = useCart(), inCart = lines.find((l) => l.id === p.id)?.qty ?? 0;
@@ -25,25 +25,23 @@ export function PartCard({ p, s }: { p: Part; s: Settings }) {
   );
 }
 
-const PAGE = 24;
-export default function Shop({ list, s }: { list: Packed; s: Settings }) {
+const PAGE = FIRST;
+export default function Shop({ first, facts, s }: { first: Packed; facts: Facts; s: Settings }) {
   const { car, setCar } = useCart(), top = useRef<HTMLElement>(null);
-  const parts = useMemo(() => unpack(list), [list]);
+  // The first cards come with the page. The full list follows, so the page opens fast even with 20,000 parts.
+  const [all, setAll] = useState<Part[] | null>(null), [failed, setFailed] = useState(false);
+  const load = useCallback(() => { setFailed(false); fetch("/parts.json").then((r) => (r.ok ? r.json() : Promise.reject())).then((x: Packed) => setAll(unpack(x))).catch(() => setFailed(true)); }, []);
+  const few = facts.total <= first.rows.length;
+  useEffect(() => { if (!few) load(); }, [few, load]);
+  const start = useMemo(() => unpack(first), [first]), parts = all ?? start, waiting = !all && !few;
   const [q, setQ] = useState(""), [cat, setCat] = useState(""), [type, setType] = useState(""), [n, setN] = useState(PAGE);
-  const models = useMemo(() => {
-    const m = new Map<string, [number, number]>();
-    parts.forEach((p) => p.fits.forEach((f) => { const r = m.get(f.model); m.set(f.model, r ? [Math.min(r[0], f.year_from), Math.max(r[1], f.year_to)] : [f.year_from, f.year_to]); }));
-    const named = new Set(parts.flatMap((p) => (p.applicability ? otherModels(p) : [])));
-    MORE_MODELS.forEach((x) => { if (named.has(x) && !m.has(x)) m.set(x, [1, 0]); });   // no years yet
-    return new Map([...m].sort((a, b) => a[0].localeCompare(b[0])));
-  }, [parts]);
-  const cats = useMemo(() => [...new Set(parts.map((p) => p.category))].sort(), [parts]);
+  const models = useMemo(() => new Map(facts.models.map(([m, a, b]) => [m, [a, b]] as [string, [number, number]])), [facts]), cats = facts.cats;
   const range = models.get(car.model), years = range ? Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[1] - i) : [];
   const active = range ? car : { model: "", year: "" }; // a saved car that no part fits any more is ignored
-  const words = q.toLowerCase().replace(/[-,]/g, " ").split(/\s+/).filter(Boolean);
-  const shown = useMemo(() => parts.filter((p) => (!active.model || fitsCar(p, active) || mayFit(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && words.every((w) => {
-    const hay = `${p.name} ${p.sku} ${p.part_no ?? ""} ${p.brand ?? ""} ${p.sub_category ?? ""} ${p.applicability ?? ""} ${p.fits.map((f) => f.model).join(" ")}`.toLowerCase();
-    return hay.includes(w) || hay.replace(/-/g, "").includes(q.toLowerCase().replace(/[\s-]/g, "")); })), [parts, active.model, active.year, cat, type, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hay = useMemo(() => parts.map((p) => `${p.name} ${p.sku} ${p.part_no ?? ""} ${p.brand ?? ""} ${p.sub_category ?? ""} ${p.applicability ?? ""} ${p.fits.map((f) => f.model).join(" ")}`.toLowerCase()), [parts]), dq = useDeferredValue(q);
+  const shown = useMemo(() => { const words = dq.toLowerCase().replace(/[-,]/g, " ").split(/\s+/).filter(Boolean), joined = dq.toLowerCase().replace(/[\s-]/g, "");
+    return parts.filter((p, i) => (!active.model || fitsCar(p, active) || mayFit(p, active)) && (!cat || p.category === cat) && (!type || p.part_type === type) && (words.every((w) => hay[i].includes(w)) || (!!joined && hay[i].replace(/-/g, "").includes(joined)))); }, [parts, hay, active.model, active.year, cat, type, dq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = !!(q.trim() || cat || type || active.model), searching = waiting && filtered, count = waiting ? facts.total : shown.length;
   const go = () => top.current?.scrollIntoView();
   const clear = () => { setQ(""); setCat(""); setType(""); setCar({ model: "", year: "" }); setN(PAGE); };
   return (
@@ -68,12 +66,13 @@ export default function Shop({ list, s }: { list: Packed; s: Settings }) {
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-2.5 mt-4">
           <input className="fld col-span-2 md:col-span-1" type="search" placeholder="Part name or number" aria-label="Search parts" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); }} />
           <select className="fld" aria-label="Category" value={cat} onChange={(e) => { setCat(e.target.value); setN(PAGE); }}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
-          {parts.some((p) => p.part_type !== "Unconfirmed") && <select className="fld" aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setN(PAGE); }}><option value="">All types</option><option>Genuine</option><option>Replacement</option></select>}
+          {facts.types && <select className="fld" aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setN(PAGE); }}><option value="">All types</option><option>Genuine</option><option>Replacement</option></select>}
         </div>
-        <div className="flex justify-between items-center min-h-[48px]"><span aria-live="polite">{shown.length} {shown.length === 1 ? "part" : "parts"}</span>{(q || cat || type || active.model) && <button className="link min-h-[44px]" onClick={clear}>Clear filters</button>}</div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 mt-1">{shown.slice(0, n).map((p) => <PartCard key={p.id} p={p} s={s} />)}</div>
-        {!shown.length && <p className="box">{parts.length ? <>No part matches. Clear the filters, or <a href="#fit" className="link">ask us to find it</a>.</> : "Our parts are coming soon."}</p>}
-        {shown.length > n && <div className="text-center mt-8"><button className="btn-o" onClick={() => setN(n + PAGE)}>Show more parts</button></div>}
+        <div className="flex justify-between items-center min-h-[48px]"><span aria-live="polite">{searching ? (failed ? "" : "Loading all parts…") : `${count.toLocaleString("en-PH")} ${count === 1 ? "part" : "parts"}`}</span>{filtered && <button className="link min-h-[44px]" onClick={clear}>Clear filters</button>}</div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 mt-1">{!searching && shown.slice(0, n).map((p) => <PartCard key={p.id} p={p} s={s} />)}</div>
+        {waiting && failed && <p className="box mt-4">The full parts list didn&apos;t load. <button className="link" onClick={load}>Try again</button></p>}
+        {!searching && !shown.length && <p className="box">{parts.length ? <>No part matches. Clear the filters, or <a href="#fit" className="link">ask us to find it</a>.</> : "Our parts are coming soon."}</p>}
+        {!searching && count > n && !(waiting && failed) && <div className="text-center mt-8"><button className="btn-o" disabled={waiting} onClick={() => setN(n + PAGE)}>{waiting ? "Loading all parts…" : "Show more parts"}</button></div>}
       </section>
     </>
   );

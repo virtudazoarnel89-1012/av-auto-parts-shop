@@ -60,11 +60,11 @@ const toPart = (r: any, st?: any): Part => ({
 });
 /** Everything in pages of 1,000, the most the database hands over at a time. An error keeps the last good page instead of showing an empty shop. */
 async function pages(get: (from: number, to: number) => PromiseLike<{ data: any; error: any }>) {
-  const rows: any[] = [];
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await get(i, i + 999);
-    if (error) throw new Error(`Could not load the parts: ${error.message}`);
-    rows.push(...(data ?? [])); if ((data ?? []).length < 1000) return rows;
+  const rows: any[] = [], together = 4;
+  for (let i = 0; ; i += 1000 * together) {
+    const got = await Promise.all(Array.from({ length: together }, (_, k) => get(i + k * 1000, i + k * 1000 + 999)));
+    for (const { data, error } of got) { if (error) throw new Error(`Could not load the parts: ${error.message}`); rows.push(...(data ?? [])); }
+    if ((got[together - 1].data ?? []).length < 1000) return rows;
   }
 }
 // Before opening nothing can be ordered, so stock is not asked for
@@ -87,19 +87,33 @@ export async function getPart(sku: string): Promise<Part | null> {
 }
 
 // ---- The list the browser searches. Only what a card needs, written short, so thousands of parts stay quick on a phone. ----
-type Short = [id: string, sku: string, no: string | null, name: string, cat: number, type: number, price: number, kg: number | null, stock: number, pre: number, sub: string | null, text: string | null, brand: string | null, photo: string | null, universal: 0 | 1, fits: [number, number, number, string?][]];
+type Short = [id: string | 0, sku: string, no: string | null | 0, name: string, cat: number, type: number, price: number, kg: number | null, stock: number, pre: number, sub: string | null, text: string | null, brand: string | null, photo: string | null, universal: 0 | 1, fits: [number, number, number, string?][]];
 export type Packed = { cats: string[]; models: string[]; rows: Short[] };
 const TYPES = ["Unconfirmed", "Genuine", "Replacement"] as const;
-const ORDER = ["Filters", "Brakes", "Maintenance", "Suspension", "Steering", "Cooling", "Electrical", "Engine", "Fuel system"];   // what repair shops ask for most
+// 0 = the browser can work it out: a part that can't go in the cart needs no id, and most codes are AVP- plus the part number
+const ORDER = ["Filters", "Brakes", "Maintenance", "Suspension", "Steering", "Cooling", "Electrical", "Engine", "Transmission", "Fuel system"];   // what repair shops ask for most
 export function pack(parts: Part[]): Packed {
   const cats: string[] = [], models: string[] = [], at = (l: string[], v: string) => { const i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }, rank = (p: Part) => { const i = ORDER.indexOf(p.category); return (p.photos.length ? 0 : 100) + (i < 0 ? 50 : i); };
-  const rows = [...parts].sort((a, b) => rank(a) - rank(b)).map((p): Short => [p.id, p.sku, p.part_no, p.name, at(cats, p.category), TYPES.indexOf(p.part_type), p.price, p.weight_kg, p.stock, p.preorderLeft, p.sub_category ?? null, p.applicability ?? null, p.brand, p.photos[0] ?? null, p.universal ? 1 : 0,
+  const rows = [...parts].sort((a, b) => rank(a) - rank(b)).map((p): Short => [p.stock > 0 ? p.id : 0, p.sku, p.part_no && p.sku === `AVP-${p.part_no}` ? 0 : p.part_no, p.name, at(cats, p.category), TYPES.indexOf(p.part_type), p.price, p.weight_kg, p.stock, p.preorderLeft, p.sub_category ?? null, p.applicability ?? null, p.brand, p.photos[0] ?? null, p.universal ? 1 : 0,
     p.fits.map((f) => (f.engine ? [at(models, f.model), f.year_from, f.year_to, f.engine] : [at(models, f.model), f.year_from, f.year_to]))]);
   return { cats, models, rows };
 }
 export const unpack = (x: Packed): Part[] => x.rows.map(([id, sku, part_no, name, cat, type, price, weight_kg, stock, preorderLeft, sub_category, applicability, brand, photo, universal, fits]) => ({
-  id, sku, part_no, name, category: x.cats[cat], part_type: TYPES[type], price, weight_kg, stock, preorderLeft, sub_category, applicability, brand, photos: photo ? [photo] : [], universal: !!universal, side: null, description: null, warranty: null,
+  id: id || sku, sku, part_no: part_no === 0 ? sku.slice(4) : part_no, name, category: x.cats[cat], part_type: TYPES[type], price, weight_kg, stock, preorderLeft, sub_category, applicability, brand, photos: photo ? [photo] : [], universal: !!universal, side: null, description: null, warranty: null,
   fits: fits.map(([m, year_from, year_to, engine]) => ({ model: x.models[m], year_from, year_to, engine: engine ?? null, notes: null })) }));
+
+/** What the page shows before the full list has arrived: the first cards, and every model and category to pick from */
+export type Facts = { total: number; cats: string[]; models: [name: string, from: number, to: number][]; types: boolean };
+export function facts(parts: Part[]): Facts {
+  const m = new Map<string, [number, number]>(), named = new Set<string>();
+  for (const p of parts) {
+    for (const f of p.fits) { const r = m.get(f.model); m.set(f.model, r ? [Math.min(r[0], f.year_from), Math.max(r[1], f.year_to)] : [f.year_from, f.year_to]); }
+    if (p.applicability) otherModels(p).forEach((x) => named.add(x));
+  }
+  MORE_MODELS.forEach((x) => { if (named.has(x) && !m.has(x)) m.set(x, [1, 0]); });   // no years yet
+  return { total: parts.length, cats: [...new Set(parts.map((p) => p.category))].sort(), models: [...m].map(([k, v]): [string, number, number] => [k, ...v]).sort((a, b) => a[0].localeCompare(b[0])), types: parts.some((p) => p.part_type !== "Unconfirmed") };
+}
+export const FIRST = 24;
 
 // ---- Delivery ----
 export const REGIONS = ["Metro Manila", "Luzon", "Visayas", "Mindanao"] as const;
